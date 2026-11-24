@@ -2653,10 +2653,111 @@ function filtrarAdmin() {
           </select>
           <button onclick="cambiarEstadoAdmin('${s.id}')" style="padding:4px 9px;background:#312e81;color:white;border:none;border-radius:5px;cursor:pointer;font-size:11px;font-weight:600;">\u2713</button>
           <button onclick="abrirEditorSolicitudAdmin('${s.id}')" style="padding:4px 9px;background:#0e7490;color:white;border:none;border-radius:5px;cursor:pointer;font-size:11px;font-weight:600;" title="Editar datos y adjuntos">\u270f\ufe0f</button>
+          <button onclick="imprimirFichaAdmin('${s.id}')" style="padding:4px 9px;background:#1a3a6b;color:white;border:none;border-radius:5px;cursor:pointer;font-size:11px;font-weight:600;" title="Ficha completa: imprimir o guardar como PDF">\ud83d\udda8 Ficha</button>
         </div>
       </td>
     </tr>`;
   }).join("");
+}
+
+// ===== FICHA COMPLETA (solo Administrador): datos + historial + respuestas + adjuntos =====
+async function imprimirFichaAdmin(solId) {
+  const sol = _adminSolicitudes.find(s => s.id === solId);
+  if (!sol) return;
+  // La ventana se abre de inmediato (antes de las consultas) para que el navegador no la bloquee
+  const w = window.open("", "_blank");
+  if (!w) { showToast("error","El navegador bloqueó la ventana emergente. Permite ventanas emergentes para este sitio."); return; }
+  w.document.write(`<p style="font-family:Arial;padding:30px;color:#6b7280;">Cargando ficha de ${esc(sol.NroSolicitud||"")}...</p>`);
+
+  let hist = [], evidencias = [], adjuntos = [];
+  try {
+    [hist, evidencias, adjuntos] = await Promise.all([
+      getHistorialBySolicitud(sol.NroSolicitud).catch(() => []),
+      getEvidenciasBySolicitud(sol.NroSolicitud, sol.id).catch(() => []),
+      getListItemAttachments(CONFIG.lists.solicitudes, sol.id).catch(() => [])
+    ]);
+  } catch (e) { console.warn("Ficha admin:", e.message); }
+
+  hist = [...hist].sort((a, b) => new Date(a.FechaAccion || a.Modified || 0) - new Date(b.FechaAccion || b.Modified || 0));
+  evidencias = [...evidencias].sort((a, b) => new Date(a.FechaCarga || 0) - new Date(b.FechaCarga || 0));
+
+  const filasHist = hist.length ? hist.map(h => `
+    <tr>
+      <td style="white-space:nowrap;">${esc(formatFechaHora(h.FechaAccion || h.Modified))}</td>
+      <td>${esc(h.Accion || h.Title || "—")}</td>
+      <td>${esc(h.EstadoAnterior || "")}${h.EstadoAnterior || h.EstadoNuevo ? " → " : ""}${esc(h.EstadoNuevo || "")}</td>
+      <td>${esc(h.UsuarioAccion || "")}${h.Unidad ? `<br><span style="color:#6b7280;">${esc(h.Unidad)}</span>` : ""}</td>
+      <td>${esc(h.Observaciones || h.Motivo || "")}</td>
+    </tr>`).join("") : `<tr><td colspan="5" style="color:#9ca3af;text-align:center;">Sin historial registrado</td></tr>`;
+
+  const bloquesEv = evidencias.length ? evidencias.map((e, i) => `
+    <div class="descripcion" style="margin-bottom:8px;">
+      <strong>Respuesta ${i + 1}</strong> · ${esc(e.Unidad || "")} · ${esc(e.Responsable || "")} · ${esc(formatFecha(e.FechaCarga))}<br>
+      ${esc(e.DescripcionEvidencia || "Sin descripción.")}
+    </div>`).join("") : `<div class="descripcion" style="color:#9ca3af;">Sin respuestas registradas</div>`;
+
+  const listaAdj = adjuntos.length
+    ? `<ul style="margin:0 0 14px 18px;line-height:1.8;">${adjuntos.map(a => `<li>${esc(a.name)}</li>`).join("")}</ul>`
+    : `<div class="descripcion" style="color:#9ca3af;">Sin documentos adjuntos</div>`;
+
+  w.document.open();
+  w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
+<title>Ficha ${esc(sol.NroSolicitud)} — DOM Doñihue</title>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Segoe UI',Arial,sans-serif; font-size:12px; color:#1a202c; background:#fff; padding:28px; }
+  .header { border-bottom:3px solid #1a3a6b; padding-bottom:12px; margin-bottom:16px; }
+  .header h1 { font-size:17px; color:#1a3a6b; font-weight:800; }
+  .header p  { font-size:11px; color:#6b7280; margin-top:2px; }
+  .badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:700; background:#dbeafe; color:#1e40af; border:1px solid #93c5fd; }
+  table { width:100%; border-collapse:collapse; margin-bottom:14px; }
+  th { background:#f1f5f9; color:#475569; font-size:10px; font-weight:700; text-transform:uppercase; padding:6px 8px; text-align:left; border:1px solid #e2e8f0; }
+  td { padding:6px 8px; border:1px solid #e2e8f0; vertical-align:top; line-height:1.5; }
+  .section-title { font-size:11px; font-weight:800; color:#1a3a6b; text-transform:uppercase; letter-spacing:0.5px; margin:16px 0 6px; border-left:3px solid #1a3a6b; padding-left:8px; }
+  .descripcion { background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px; line-height:1.6; margin-bottom:14px; white-space:pre-wrap; }
+  .footer { margin-top:22px; border-top:1px solid #e2e8f0; padding-top:8px; font-size:10px; color:#9ca3af; display:flex; justify-content:space-between; }
+  .barra { background:#1e1b4b; color:white; padding:10px 28px; margin:-28px -28px 20px; display:flex; align-items:center; gap:12px; }
+  .barra button { background:white; color:#1e1b4b; border:none; border-radius:6px; padding:7px 14px; font-weight:700; cursor:pointer; }
+  @media print { body { padding:12px; } .barra { display:none; } }
+</style></head><body>
+<div class="barra"><span style="flex:1;">Ficha de solicitud — para guardar como PDF elige "Guardar como PDF" como impresora</span><button onclick="window.print()">🖨 Imprimir / Guardar PDF</button></div>
+<div class="header">
+  <h1>Dirección de Obras — Municipalidad de Doñihue</h1>
+  <p>Ficha completa de solicitud · Sistema DOM</p>
+</div>
+<div class="section-title">Datos de la Solicitud</div>
+<table>
+  <tr><th>Nro Solicitud</th><td><strong>${esc(sol.NroSolicitud||"-")}</strong></td><th>Estado</th><td><span class="badge">${esc(sol.Estado||"-")}</span></td></tr>
+  <tr><th>Fecha Recepción</th><td>${esc(formatFecha(sol.FechaRecepcion))}</td><th>Unidad</th><td>${esc(sol.UnidadDerivada||"-")}</td></tr>
+  ${sol.FechaDerivacion ? `<tr><th>Fecha Derivación</th><td colspan="3">${esc(formatFecha(sol.FechaDerivacion))}</td></tr>` : ""}
+</table>
+<div class="section-title">Solicitante</div>
+<table>
+  <tr><th>Nombre</th><td>${esc(sol.Solicitante||"-")}</td><th>RUT</th><td>${esc(sol.Rut||"-")}</td></tr>
+  <tr><th>Dirección</th><td colspan="3">${esc(sol.Direccion||"-")}</td></tr>
+  ${sol.Correo ? `<tr><th>Correo</th><td colspan="3">${esc(sol.Correo)}</td></tr>` : ""}
+  ${sol.Telefono ? `<tr><th>Teléfono</th><td colspan="3">${esc(sol.Telefono)}</td></tr>` : ""}
+</table>
+<div class="section-title">Descripción</div>
+<div class="descripcion">${esc(sol.Solicitud||"Sin descripción registrada")}</div>
+${sol.Acciones ? `<div class="section-title">Instrucciones / Notas de Derivación</div><div class="descripcion">${esc(sol.Acciones)}</div>` : ""}
+${sol.MotivoDevolucion ? `<div class="section-title">Motivo de Devolución</div><div class="descripcion">${esc(sol.MotivoDevolucion)}</div>` : ""}
+<div class="section-title">Documentos adjuntos</div>
+${listaAdj}
+<div class="section-title">Respuestas de las unidades</div>
+${bloquesEv}
+<div class="section-title">Historial de movimientos</div>
+<table>
+  <thead><tr><th>Fecha</th><th>Acción</th><th>Estado</th><th>Usuario / Unidad</th><th>Observaciones</th></tr></thead>
+  <tbody>${filasHist}</tbody>
+</table>
+<div class="footer">
+  <span>DOM · Municipalidad de Doñihue</span>
+  <span>Emitido: ${esc(new Date().toLocaleString("es-CL"))}</span>
+</div>
+</body></html>`);
+  w.document.close();
+  w.focus();
 }
 
 // ===== EDITOR DE SOLICITUD (solo Administrador) =====
