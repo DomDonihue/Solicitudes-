@@ -1474,6 +1474,7 @@ async function derivarSolicitud(solId) {
   showLoading("Derivando solicitud...");
   try {
     const sol = state.solicitudes.find(s=>s.id===solId);
+    const siguienteId = _siguienteEnListaDirector(solId); // antes de mutar el estado
     const estadoAnterior = sol.Estado;
     const esRederivar = sol.Estado === CONFIG.estados.DEVUELTA;
     const updateFields = { Estado:CONFIG.estados.DERIVADA, UnidadDerivada:unidad, FechaDerivacion:new Date().toISOString() };
@@ -1491,9 +1492,36 @@ async function derivarSolicitud(solId) {
     }).catch(e => console.warn("Historial (no cr\u00EDtico):", e.message));
     notificarUnidad({...sol,Estado:CONFIG.estados.DERIVADA},unidad);
     showToast("success",`\u2705 Derivada a ${unidad}`);
+    state.solicitudSeleccionada = null;
     await renderDirector();
+    _irASiguienteDirector(siguienteId);
   } catch(e) { showToast("error","Error: "+e.message); }
   finally { hideLoading(); }
+}
+
+// Id de la solicitud que sigue a solId en la lista visible del Director (null si no hay otra)
+function _siguienteEnListaDirector(solId) {
+  const lista = getDirFiltradas();
+  const i = lista.findIndex(s => s.id === solId);
+  if (i === -1) return null;
+  return (lista[i + 1] || lista[i - 1])?.id || null;
+}
+
+// Tras una accion: abre la solicitud siguiente (en su pagina) o deja los paneles limpios
+function _irASiguienteDirector(id) {
+  const lista = getDirFiltradas();
+  const idx = id ? lista.findIndex(s => s.id === id) : -1;
+  if (idx !== -1) {
+    state.pagina = Math.floor(idx / state.pageSize) + 1;
+    seleccionarSolicitudDirector(id);
+    return;
+  }
+  state.solicitudSeleccionada = null;
+  renderDirLista();
+  const pdf = document.getElementById("dir-pdf");
+  if (pdf) pdf.innerHTML = `<div class="pdf-visor-empty"><span>\ud83d\udcc4</span><p>Selecciona una solicitud</p></div>`;
+  const det = document.getElementById("dir-detalle");
+  if (det) det.innerHTML = `<div class="pdf-visor-empty" style="height:100%;"><span>\ud83c\udfdb\ufe0f</span><p style="text-align:center;">Selecciona una solicitud<br>para gestionar</p></div>`;
 }
 
 async function pendienteCierreSolicitud(solId) {
