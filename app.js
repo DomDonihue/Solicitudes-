@@ -2681,7 +2681,7 @@ function filtrarAdmin() {
           </select>
           <button onclick="cambiarEstadoAdmin('${s.id}')" style="padding:4px 9px;background:#312e81;color:white;border:none;border-radius:5px;cursor:pointer;font-size:11px;font-weight:600;">\u2713</button>
           <button onclick="abrirEditorSolicitudAdmin('${s.id}')" style="padding:4px 9px;background:#0e7490;color:white;border:none;border-radius:5px;cursor:pointer;font-size:11px;font-weight:600;" title="Editar datos y adjuntos">\u270f\ufe0f</button>
-          <button onclick="imprimirFichaAdmin('${s.id}')" style="padding:4px 9px;background:#1a3a6b;color:white;border:none;border-radius:5px;cursor:pointer;font-size:11px;font-weight:600;" title="Ficha completa: imprimir o guardar como PDF">\ud83d\udda8 Ficha</button>
+          <button onclick="imprimirFichaAdmin('${s.id}')" style="padding:4px 9px;background:#1a3a6b;color:white;border:none;border-radius:5px;cursor:pointer;font-size:11px;font-weight:600;" title="Descargar la solicitud completa (guardar como PDF o imprimir)">\u2B07 Descargar</button>
         </div>
       </td>
     </tr>`;
@@ -2748,7 +2748,7 @@ async function imprimirFichaAdmin(solId) {
   .barra button { background:white; color:#1e1b4b; border:none; border-radius:6px; padding:7px 14px; font-weight:700; cursor:pointer; }
   @media print { body { padding:12px; } .barra { display:none; } }
 </style></head><body>
-<div class="barra"><span style="flex:1;">Ficha de solicitud — para guardar como PDF elige "Guardar como PDF" como impresora</span><button onclick="window.print()">🖨 Imprimir / Guardar PDF</button></div>
+<div class="barra"><span style="flex:1;">Ficha de solicitud — para guardar como PDF elige "Guardar como PDF" como impresora</span><button onclick="window.print()">⬇ Descargar PDF / 🖨 Imprimir</button></div>
 <div class="header">
   <h1>Dirección de Obras — Municipalidad de Doñihue</h1>
   <p>Ficha completa de solicitud · Sistema DOM</p>
