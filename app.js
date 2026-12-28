@@ -821,18 +821,21 @@ async function cerrarDirectoDirector(id) {
   const obs = document.getElementById("dir-no-corresponde-obs")?.value.trim();
   if (!obs) { showToast("error", "Ingresa el motivo del cierre."); return; }
 
-  const confirmar = confirm(`\u00BFCerrar la solicitud ${sol.NroSolicitud} como "No corresponde a DOM"?\n\nMotivo: ${obs}`);
+  // El prefijo del motivo ("No corresponde a DOM", "Trabajo ya realizado", "Otro motivo")
+  // lo usan los reportes para clasificar el cierre.
+  const tipo = document.getElementById("dir-cierre-tipo")?.value || "Otro motivo";
+  const confirmar = confirm(`\u00BFCerrar la solicitud ${sol.NroSolicitud}?\n\nTipo: ${tipo}\nMotivo: ${obs}`);
   if (!confirmar) return;
 
   showLoading("Cerrando solicitud...");
   try {
     await actualizarSolicitud(sol.id, {
       Estado: CONFIG.estados.CERRADA,
-      MotivoDevolucion: `No corresponde a DOM: ${obs}`
+      MotivoDevolucion: `${tipo}: ${obs}`
     });
     await registrarHistorial({
       NroSolicitud: sol.NroSolicitud,
-      Title: "Cierre directo por Director \u2014 No corresponde a DOM",
+      Title: `Cierre directo por Director \u2014 ${tipo}`,
       EstadoAnterior: sol.Estado,
       EstadoNuevo: CONFIG.estados.CERRADA,
       Observaciones: obs,
@@ -1174,18 +1177,24 @@ function renderDetalleDirector(sol) {
     <!-- Cierre directo por Director \u2014 solo disponible antes de derivar -->
     <div class="accion-panel">
       <div class="accion-header" style="background:linear-gradient(90deg,#7f1d1d,#b91c1c);color:white;padding:8px 14px;font-size:12px;font-weight:700;">
-        \uD83D\uDEAB Cierre Directo \u2014 No Corresponde a DOM
+        \uD83D\uDD12 Cierre Directo \u2014 Cerrar Solicitud
       </div>
       <div class="accion-body" style="background:#fff5f5;">
         <p style="font-size:12px;color:#7f1d1d;margin:0 0 10px;">
-          Cierra la solicitud inmediatamente indicando que no corresponde a la Direcci\u00F3n de Obras. Queda registro en el historial.
+          Cierra la solicitud inmediatamente indicando el motivo del cierre. Queda registro en el historial.
         </p>
+        <select id="dir-cierre-tipo"
+          style="width:100%;padding:8px 10px;border:1.5px solid #fca5a5;border-radius:8px;font-size:12px;box-sizing:border-box;margin-bottom:8px;background:#fff;">
+          <option value="No corresponde a DOM">No corresponde a la Direcci\u00F3n de Obras</option>
+          <option value="Trabajo ya realizado">Trabajo ya realizado</option>
+          <option value="Otro motivo">Otro motivo</option>
+        </select>
         <textarea id="dir-no-corresponde-obs" rows="2"
-          placeholder="Motivo (ej: Corresponde a DIDECO, solicitud duplicada, fuera de competencia DOM...)"
+          placeholder="Detalle del motivo (ej: Corresponde a DIDECO, trabajos realizados el mes pasado, solicitud duplicada...)"
           style="width:100%;padding:8px 10px;border:1.5px solid #fca5a5;border-radius:8px;font-size:12px;resize:vertical;box-sizing:border-box;margin-bottom:10px;"></textarea>
         <button onclick="cerrarDirectoDirector('${sol.id}')"
           style="width:100%;padding:11px;background:#b91c1c;color:white;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;letter-spacing:0.2px;">
-          \uD83D\uDEAB Cerrar \u2014 No Corresponde a DOM
+          \uD83D\uDD12 Cerrar Solicitud
         </button>
       </div>
     </div>` : ""}
@@ -4273,11 +4282,13 @@ async function actualizarGraficos() {
       });
       const filas = listaCerr.map(s => {
         const h = cierrePor[(s.NroSolicitud || "").trim()] || {};
-        const directo = /no corresponde a dom/i.test(s.MotivoDevolucion || "");
+        const mDirecto = /^\s*(no corresponde a dom|trabajo ya realizado|otro motivo)\s*:\s*/i.exec(s.MotivoDevolucion || "")
+          || (/no corresponde a dom/i.test(s.MotivoDevolucion || "") ? [""," No corresponde a DOM"] : null);
+        const directo = !!mDirecto;
         const motivo = (h.Observaciones || "").trim()
-          || (directo ? (s.MotivoDevolucion || "").replace(/^no corresponde a dom:\s*/i, "").trim() : "")
+          || (directo ? (s.MotivoDevolucion || "").replace(/^\s*(no corresponde a dom|trabajo ya realizado|otro motivo)\s*:\s*/i, "").trim() : "")
           || "Sin motivo registrado";
-        const tipo = directo ? "No corresponde a DOM" : (h.Title || h.Accion || "Cierre");
+        const tipo = directo ? (mDirecto[1] || "").trim().replace(/^./, c => c.toUpperCase()) : (h.Title || h.Accion || "Cierre");
         const fecha = h.FechaAccion ? new Date(h.FechaAccion) : null;
         return { s, h, directo, motivo, tipo, fecha };
       }).sort((a, b) => (b.fecha?.getTime() || 0) - (a.fecha?.getTime() || 0));
