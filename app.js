@@ -144,12 +144,57 @@ function showApp() {
   if (av) av.textContent = nombre.charAt(0).toUpperCase();
   document.getElementById("btn-logout-app").onclick = logout;
 
+  iniciarControlInactividad();
   buildTabs();
   const rol = u.Rol;
   if (rol === CONFIG.roles.ADMIN)      navigateTab("admin");
   else if (rol === CONFIG.roles.SECRETARIA) navigateTab("solicitudes");
   else if (rol === CONFIG.roles.DIRECTOR)   navigateTab("gestion");
   else navigateTab("unidad");
+}
+
+// ===== CIERRE POR INACTIVIDAD =====
+const INACTIVIDAD_MIN = 15;      // minutos sin uso antes de cerrar sesi\u00F3n
+const AVISO_SEG = 60;            // segundos de aviso antes del cierre
+let _inactTimer = null, _avisoTimer = null, _avisoEl = null, _inactIniciado = false;
+
+function iniciarControlInactividad() {
+  if (_inactIniciado) { reiniciarInactividad(); return; }
+  _inactIniciado = true;
+  ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "click"].forEach(ev =>
+    document.addEventListener(ev, () => { if (!_avisoEl) reiniciarInactividad(); }, { passive: true })
+  );
+  reiniciarInactividad();
+}
+
+function reiniciarInactividad() {
+  clearTimeout(_inactTimer);
+  _inactTimer = setTimeout(mostrarAvisoInactividad, (INACTIVIDAD_MIN * 60 - AVISO_SEG) * 1000);
+}
+
+function mostrarAvisoInactividad() {
+  let restante = AVISO_SEG;
+  _avisoEl = document.createElement("div");
+  _avisoEl.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;font-family:inherit";
+  _avisoEl.innerHTML = `<div style="background:#fff;padding:24px 28px;border-radius:10px;max-width:380px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.3)">
+    <h3 style="margin:0 0 8px">\u00BFSigues ah\u00ED?</h3>
+    <p style="margin:0 0 16px">Por inactividad, la sesi\u00F3n se cerrar\u00E1 en <b id="inact-seg">${restante}</b> segundos.</p>
+    <button id="inact-seguir" style="padding:8px 18px;border:0;border-radius:6px;background:#1a56db;color:#fff;cursor:pointer">Seguir conectado</button></div>`;
+  document.body.appendChild(_avisoEl);
+  document.getElementById("inact-seguir").onclick = () => {
+    clearInterval(_avisoTimer);
+    _avisoEl.remove(); _avisoEl = null;
+    reiniciarInactividad();
+  };
+  _avisoTimer = setInterval(() => {
+    restante--;
+    const s = document.getElementById("inact-seg");
+    if (s) s.textContent = restante;
+    if (restante <= 0) {
+      clearInterval(_avisoTimer);
+      logout();
+    }
+  }, 1000);
 }
 
 // ===== TABS =====
