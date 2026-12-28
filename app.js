@@ -815,6 +815,20 @@ function filtrarDirectorUnidad(unidad) {
   if (det) det.innerHTML = `<div class="pdf-visor-empty" style="height:100%;"><span>\uD83C\uDFDB\uFE0F</span><p style="text-align:center;">Selecciona una solicitud<br>para gestionar</p></div>`;
 }
 
+// Panel de resoluci\u00F3n (Respondida): muestra solo el formulario de la acci\u00F3n elegida
+function seleccionarAccionDir(op) {
+  document.querySelectorAll(".dir-op").forEach(el => {
+    el.style.display = el.id === `dir-op-${op}` ? "block" : "none";
+  });
+  document.querySelectorAll(".dir-op-btn").forEach(b => {
+    const activo = b.dataset.op === op;
+    b.style.background = activo ? b.dataset.bg : "#fff";
+    const base = { pendiente: "#d8b4fe", devolver: "#fcd34d", cerrar: "#86efac" }[b.dataset.op];
+    b.style.borderColor = activo ? b.dataset.color : base;
+    b.style.boxShadow = activo ? `0 0 0 2px ${b.dataset.color}33` : "none";
+  });
+}
+
 async function cerrarDirectoDirector(id) {
   const sol = state.solicitudes.find(s => s.id === id);
   if (!sol) return;
@@ -1108,8 +1122,29 @@ function renderDetalleDirector(sol) {
       <div class="accion-body">
 
         ${!esPendienteCierre ? `
-        <!-- Desde Respondida: marcar pendiente o cerrar directo -->
-        <div style="background:#fdf4ff;border:1.5px solid #d8b4fe;border-radius:10px;padding:12px;margin-bottom:10px;">
+        <!-- Desde Respondida: tres botones de decisi\u00F3n, un solo formulario visible -->
+        <p style="font-size:12px;color:#555;margin:0 0 8px;">Revisa la respuesta de la unidad y elige una acci\u00F3n:</p>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+          <button type="button" class="dir-op-btn" data-op="pendiente" data-color="#7e22ce" data-bg="#fdf4ff" onclick="seleccionarAccionDir('pendiente')"
+            style="padding:10px 6px;border:2px solid #d8b4fe;background:#fff;border-radius:10px;cursor:pointer;text-align:center;line-height:1.25;">
+            <div style="font-size:20px;">\u23F3</div>
+            <div style="font-size:12px;font-weight:700;color:#7e22ce;">Pendiente</div>
+            <div style="font-size:10px;color:#6b21a8;">Esperar parte final</div>
+          </button>
+          <button type="button" class="dir-op-btn" data-op="devolver" data-color="#b45309" data-bg="#fffbeb" onclick="seleccionarAccionDir('devolver')"
+            style="padding:10px 6px;border:2px solid #fcd34d;background:#fff;border-radius:10px;cursor:pointer;text-align:center;line-height:1.25;">
+            <div style="font-size:20px;">&#128260;</div>
+            <div style="font-size:12px;font-weight:700;color:#b45309;">Devolver</div>
+            <div style="font-size:10px;color:#92400e;">Respuesta incorrecta</div>
+          </button>
+          <button type="button" class="dir-op-btn" data-op="cerrar" data-color="#15803d" data-bg="#f0fdf4" onclick="seleccionarAccionDir('cerrar')"
+            style="padding:10px 6px;border:2px solid #86efac;background:#fff;border-radius:10px;cursor:pointer;text-align:center;line-height:1.25;">
+            <div style="font-size:20px;">\uD83D\uDD12</div>
+            <div style="font-size:12px;font-weight:700;color:#15803d;">Cerrar</div>
+            <div style="font-size:10px;color:#166534;">Conforme</div>
+          </button>
+        </div>
+        <div id="dir-op-pendiente" class="dir-op" style="display:none;background:#fdf4ff;border:1.5px solid #d8b4fe;border-radius:10px;padding:12px;margin-bottom:10px;">
           <div style="font-size:12px;font-weight:700;color:#7e22ce;margin-bottom:6px;">\u23F3 Marcar Pendiente de Cierre</div>
           <p style="font-size:11px;color:#6b21a8;margin:0 0 8px;">Queda en evaluaci\u00F3n hasta generar el parte final (inspecci\u00F3n o notificaci\u00F3n).</p>
           <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
@@ -1121,7 +1156,7 @@ function renderDetalleDirector(sol) {
             \u23F3 Marcar Pendiente de Cierre
           </button>
         </div>
-        <div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:10px;padding:12px;margin-bottom:10px;">
+        <div id="dir-op-devolver" class="dir-op" style="display:none;background:#fffbeb;border:1.5px solid #fcd34d;border-radius:10px;padding:12px;margin-bottom:10px;">
           <div style="font-size:12px;font-weight:700;color:#b45309;margin-bottom:6px;">&#128260; Devolver a la Unidad</div>
           <p style="font-size:11px;color:#92400e;margin:0 0 8px;">Si la respuesta tiene un error, la solicitud vuelve a la unidad en estado En Proceso para que la corrija.</p>
           <textarea id="dir-devolver-obs" rows="2" placeholder="Indica qu&eacute; debe corregir la unidad (obligatorio)..." style="width:100%;padding:7px 9px;border:1.5px solid #fcd34d;border-radius:7px;font-size:12px;resize:vertical;box-sizing:border-box;margin-bottom:8px;"></textarea>
@@ -1130,8 +1165,8 @@ function renderDetalleDirector(sol) {
             &#128260; Devolver a la Unidad &mdash; Respuesta incorrecta
           </button>
         </div>
-        <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:12px;">
-          <div style="font-size:12px;font-weight:700;color:#15803d;margin-bottom:6px;">\uD83D\uDD12 Cierre Directo</div>
+        <div id="dir-op-cerrar" class="dir-op" style="display:none;background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:12px;">
+          <div style="font-size:12px;font-weight:700;color:#15803d;margin-bottom:6px;">\uD83D\uDD12 Cerrar Solicitud</div>
           <p style="font-size:11px;color:#166534;margin:0 0 8px;">Cierra formalmente sin pasar por pendiente.</p>
           <textarea id="dir-cierre-obs" rows="2" placeholder="Observaciones (opcional)..." style="width:100%;padding:7px 9px;border:1.5px solid #86efac;border-radius:7px;font-size:12px;resize:vertical;box-sizing:border-box;margin-bottom:8px;"></textarea>
           <button class="btn-success" onclick="cerrarSolicitud('${sol.id}')" style="width:100%;padding:9px;">
